@@ -136,6 +136,7 @@ export class Store {
     this.autoAdjustDuration = true;
 
     this.isResizing = false;
+    this.isSplitting = false;
 
     // Aspect ratio state
     this.currentAspectRatio = { width: 9, height: 16 }; // Default to 9:16
@@ -2044,8 +2045,7 @@ export class Store {
               shouldBeVisible ? 1 : 0
             );
             console.log(
-              `GL Transition ${transition.id} opacity: ${
-                shouldBeVisible ? 1 : 0
+              `GL Transition ${transition.id} opacity: ${shouldBeVisible ? 1 : 0
               }`
             );
           }
@@ -2445,17 +2445,17 @@ export class Store {
             !lastFromState ||
             !lastToState ||
             Math.abs(currentFromState.opacity - lastFromState.opacity) >
-              opacityThreshold ||
+            opacityThreshold ||
             Math.abs(currentFromState.scaleX - lastFromState.scaleX) >
-              scaleThreshold ||
+            scaleThreshold ||
             Math.abs(currentFromState.scaleY - lastFromState.scaleY) >
-              scaleThreshold ||
+            scaleThreshold ||
             Math.abs(currentToState.opacity - lastToState.opacity) >
-              opacityThreshold ||
+            opacityThreshold ||
             Math.abs(currentToState.scaleX - lastToState.scaleX) >
-              scaleThreshold ||
+            scaleThreshold ||
             Math.abs(currentToState.scaleY - lastToState.scaleY) >
-              scaleThreshold;
+            scaleThreshold;
 
           if (shouldUpdateTextures) {
             // Only log significant state changes
@@ -2464,7 +2464,7 @@ export class Store {
                 currentFromState.opacity - (lastFromState?.opacity || 1)
               ) > 0.01 ||
               Math.abs(currentToState.opacity - (lastToState?.opacity || 1)) >
-                0.01;
+              0.01;
             if (hasOpacityChange) {
             }
 
@@ -2826,13 +2826,13 @@ export class Store {
         // For video elements, also preserve dimensions and position
         ...(isEditorVideoElement(fromElement)
           ? {
-              left: fromElement.fabricObject.left,
-              top: fromElement.fabricObject.top,
-              width: fromElement.fabricObject.width,
-              height: fromElement.fabricObject.height,
-              scaleX: fromElement.fabricObject.scaleX,
-              scaleY: fromElement.fabricObject.scaleY,
-            }
+            left: fromElement.fabricObject.left,
+            top: fromElement.fabricObject.top,
+            width: fromElement.fabricObject.width,
+            height: fromElement.fabricObject.height,
+            scaleX: fromElement.fabricObject.scaleX,
+            scaleY: fromElement.fabricObject.scaleY,
+          }
           : {}),
       };
     }
@@ -2847,13 +2847,13 @@ export class Store {
         // For video elements, also preserve dimensions and position
         ...(isEditorVideoElement(toElement)
           ? {
-              left: toElement.fabricObject.left,
-              top: toElement.fabricObject.top,
-              width: toElement.fabricObject.width,
-              height: toElement.fabricObject.height,
-              scaleX: toElement.fabricObject.scaleX,
-              scaleY: toElement.fabricObject.scaleY,
-            }
+            left: toElement.fabricObject.left,
+            top: toElement.fabricObject.top,
+            width: toElement.fabricObject.width,
+            height: toElement.fabricObject.height,
+            scaleX: toElement.fabricObject.scaleX,
+            scaleY: toElement.fabricObject.scaleY,
+          }
           : {}),
       };
     }
@@ -3591,8 +3591,8 @@ export class Store {
       Array.isArray(animation.targetIds) && animation.targetIds.length > 0
         ? animation.targetIds
         : animation.targetId
-        ? [animation.targetId]
-        : [];
+          ? [animation.targetId]
+          : [];
 
     const targetElements = this.editorElements.filter(
       el => targetIds.includes(el.id) && el.type !== 'animation'
@@ -4301,7 +4301,6 @@ export class Store {
           return thumbnails;
         };
         const thumbnails = await generateThumbnails();
-        // Calculate optimal placement and scaling
         const canvasWidth = this.canvas?.width || 1920;
         const canvasHeight = this.canvas?.height || 1080;
         const scale = Math.min(
@@ -4309,6 +4308,7 @@ export class Store {
           canvasHeight / videoElement.videoHeight
         );
         const xPos = (canvasWidth - videoElement.videoWidth * scale) / 2;
+
         // Find a suitable row for the video (similar logic to handleVideoUploadFromUrl)
         const existingElements = this.editorElements;
         let newRow = 0;
@@ -4412,6 +4412,55 @@ export class Store {
           }
         }
 
+        // --- Audio Track Detection and Linking ---
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        const hasAudioNode = videoElement.mozHasAudio ||
+          Boolean(videoElement.webkitAudioDecodedByteCount) ||
+          Boolean(videoElement.audioTracks && videoElement.audioTracks.length);
+
+        let audioId = null;
+        let audioRow = -1;
+
+        if (hasAudioNode || true) { // Always attempt, fallback to checking later if needed. 'true' used as safety since some browsers obscure audio info
+          audioId = getUid();
+
+          // Find row for audio
+          audioRow = 0;
+          let foundAudioRow = false;
+          while (!foundAudioRow) {
+            const rowElements = existingElements.filter(
+              el => el.row === audioRow
+            );
+            if (rowElements.length === 0) {
+              foundAudioRow = true;
+            } else {
+              const hasOnlyAudio = rowElements.every(el => el.type === 'audio');
+              if (hasOnlyAudio) {
+                const sortedElements = [...rowElements].sort(
+                  (a, b) => a.timeFrame.start - b.timeFrame.start
+                );
+                let hasSpace = false;
+                for (let i = 0; i <= sortedElements.length; i++) {
+                  const gapStart = i === 0 ? 0 : sortedElements[i - 1].timeFrame.end;
+                  const gapEnd = i === sortedElements.length ? this.maxTime : sortedElements[i].timeFrame.start;
+                  if (gapEnd - gapStart >= videoDurationMs) {
+                    hasSpace = true;
+                    break;
+                  }
+                }
+                if (hasSpace) {
+                  foundAudioRow = true;
+                } else {
+                  audioRow++;
+                }
+              } else {
+                audioRow++;
+              }
+            }
+          }
+          this.maxRows = Math.max(this.maxRows, audioRow + 1);
+        }
+
         // Update maxRows if needed
         this.maxRows = Math.max(this.maxRows, newRow + 1);
         videoElement.playbackRate = this.playbackRate || 1;
@@ -4497,6 +4546,7 @@ export class Store {
               thumbnailDuration: videoDurationMs / thumbnails.length,
               zIndex: maxZIndex + 1,
               isActive: true,
+              linkedAudioId: audioId,
             },
           });
 
@@ -4538,10 +4588,32 @@ export class Store {
             this.canvas.renderAll();
             this.canvas.requestRenderAll();
           }
+          // Determine position using newRow
           const debugStartPosition = this.findBestVideoPosition(
             newRow,
             videoDurationMs
           );
+
+          if (audioId) {
+            this.addEditorElement({
+              id: audioId,
+              name: `Extracted Audio`,
+              type: 'audio',
+              placement: { x: 0, y: 0, width: 0, height: 0, rotation: 0, scaleX: 1, scaleY: 1 },
+              timeFrame: {
+                start: debugStartPosition,
+                end: debugStartPosition + videoDurationMs,
+              },
+              row: audioRow,
+              properties: {
+                elementId: `audio-${audioId}`,
+                src: objectUrl,
+                volume: 1,
+                linkedVideoId: videoId,
+                originalName: file.name
+              },
+            });
+          }
         }
         resolve();
       };
@@ -4827,6 +4899,55 @@ export class Store {
         this.maxRows = Math.max(this.maxRows, targetRow + 1);
         videoElement.playbackRate = this.playbackRate || 1;
 
+        // --- Audio Track Detection and Linking ---
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        const hasAudioNode = videoElement.mozHasAudio ||
+          Boolean(videoElement.webkitAudioDecodedByteCount) ||
+          Boolean(videoElement.audioTracks && videoElement.audioTracks.length);
+
+        let audioId = null;
+        let audioRow = -1;
+
+        if (hasAudioNode || true) { // Always attempt, fallback to checking later if needed.
+          audioId = getUid();
+
+          // Find row for audio
+          audioRow = 0;
+          let foundAudioRow = false;
+          while (!foundAudioRow) {
+            const rowElements = existingElements.filter(
+              el => el.row === audioRow
+            );
+            if (rowElements.length === 0) {
+              foundAudioRow = true;
+            } else {
+              const hasOnlyAudio = rowElements.every(el => el.type === 'audio');
+              if (hasOnlyAudio) {
+                const sortedElements = [...rowElements].sort(
+                  (a, b) => a.timeFrame.start - b.timeFrame.start
+                );
+                let hasSpace = false;
+                for (let i = 0; i <= sortedElements.length; i++) {
+                  const gapStart = i === 0 ? 0 : sortedElements[i - 1].timeFrame.end;
+                  const gapEnd = i === sortedElements.length ? this.maxTime : sortedElements[i].timeFrame.start;
+                  if (gapEnd - gapStart >= videoDurationMs) {
+                    hasSpace = true;
+                    break;
+                  }
+                }
+                if (hasSpace) {
+                  foundAudioRow = true;
+                } else {
+                  audioRow++;
+                }
+              } else {
+                audioRow++;
+              }
+            }
+          }
+          this.maxRows = Math.max(this.maxRows, audioRow + 1);
+        }
+
         // Find existing video elements that might be temporary (local blob URLs)
         const existingVideoElements = this.editorElements.filter(
           el => el.type === 'video' && el.properties?.src?.startsWith('blob:')
@@ -4997,9 +5118,32 @@ export class Store {
                     thumbnailDuration: videoDurationMs / thumbnails.length,
                     duration: videoDurationMs,
                     isInTimeline: true,
+                    linkedAudioId: audioId,
                   },
                   fabricObject: fabricVideo,
                 };
+
+                // Add audio if not present in temp element
+                if (audioId) {
+                  this.addEditorElement({
+                    id: audioId,
+                    name: `Extracted Audio`,
+                    type: 'audio',
+                    placement: { x: 0, y: 0, width: 0, height: 0, rotation: 0, scaleX: 1, scaleY: 1 },
+                    timeFrame: {
+                      start: startPosition,
+                      end: startPosition + videoDurationMs,
+                    },
+                    row: audioRow,
+                    properties: {
+                      elementId: `audio-${audioId}`,
+                      src: url,
+                      volume: 1,
+                      linkedVideoId: videoId,
+                      originalName: title
+                    },
+                  });
+                }
               });
 
               // Trigger Redux sync after updating editorElements
@@ -5046,9 +5190,37 @@ export class Store {
                 thumbnails,
                 thumbnailDuration: videoDurationMs / thumbnails.length,
                 duration: videoDurationMs,
+                linkedAudioId: audioId,
               },
               fabricObject: fabricVideo,
             });
+
+            if (audioId) {
+              this.addEditorElement({
+                id: audioId,
+                name: `Extracted Audio`,
+                type: 'audio',
+                placement: { x: 0, y: 0, width: 0, height: 0, rotation: 0, scaleX: 1, scaleY: 1 },
+                timeFrame: (() => {
+                  const startPosition =
+                    startTime !== null
+                      ? startTime
+                      : this.findBestVideoPosition(targetRow, videoDurationMs);
+                  return {
+                    start: startPosition,
+                    end: startPosition + videoDurationMs,
+                  };
+                })(),
+                row: audioRow,
+                properties: {
+                  elementId: `audio-${audioId}`,
+                  src: url,
+                  volume: 1,
+                  linkedVideoId: videoId,
+                  originalName: title
+                },
+              });
+            }
 
             // Trigger Redux sync after adding new element
             if (window.dispatchSaveTimelineState && !this.isUndoRedoOperation) {
@@ -6341,25 +6513,25 @@ export class Store {
           },
           words: words
             ? words.map((word, wordIndex) => {
-                const isLastWord =
-                  isLastSegment && wordIndex === words.length - 1;
-                // For the last word of the last segment, ensure it stays visible until the end
-                const wordEnd = isLastWord
-                  ? segmentEnd
-                  : end * 1000 + segmentDuration;
+              const isLastWord =
+                isLastSegment && wordIndex === words.length - 1;
+              // For the last word of the last segment, ensure it stays visible until the end
+              const wordEnd = isLastWord
+                ? segmentEnd
+                : end * 1000 + segmentDuration;
 
-                return {
-                  ...word,
-                  word: punctuation
-                    ? word.word
-                    : word.word.replaceAll('.', '').replaceAll(',', ''),
-                  originalWord: word.word,
-                  segmentStart: start,
-                  start: word.start * 1000 + segmentDuration,
-                  end: wordEnd,
-                  wordEnd: word.end * 1000,
-                };
-              })
+              return {
+                ...word,
+                word: punctuation
+                  ? word.word
+                  : word.word.replaceAll('.', '').replaceAll(',', ''),
+                originalWord: word.word,
+                segmentStart: start,
+                start: word.start * 1000 + segmentDuration,
+                end: wordEnd,
+                wordEnd: word.end * 1000,
+              };
+            })
             : [],
           wordObjects: [],
         },
@@ -6718,13 +6890,12 @@ export class Store {
       let displayName;
 
       if (animation.type.endsWith('Effect')) {
-        displayName = `${capitalizedType} ${
-          effectDirection === 'in'
-            ? 'In'
-            : effectDirection === 'out'
+        displayName = `${capitalizedType} ${effectDirection === 'in'
+          ? 'In'
+          : effectDirection === 'out'
             ? 'Out'
             : 'Effect'
-        }`;
+          }`;
       } else if (animation.type.endsWith('In')) {
         displayName = `${capitalizedType} In`;
       } else if (animation.type.endsWith('Out')) {
@@ -7051,9 +7222,8 @@ export class Store {
         const newDuration = newEndTime - newStartTime;
 
         const newAnimation = {
-          id: `${animationType}-${
-            targetElement.id
-          }-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
+          id: `${animationType}-${targetElement.id
+            }-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
           type: sourceAnimation.type,
           duration: newDuration,
           effect: sourceAnimation.effect,
@@ -7862,16 +8032,16 @@ export class Store {
           // Deep copy properties if they exist
           properties: elementToCopy.properties
             ? {
-                ...elementToCopy.properties,
-                // Generate new elementId for video/audio elements to avoid conflicts
-                elementId: elementToCopy.properties.elementId
-                  ? `${elementToCopy.type}-${uuidv4()}`
-                  : elementToCopy.properties.elementId,
-                // Reset word objects for text elements - will be recreated
-                wordObjects: elementToCopy.properties.wordObjects
-                  ? []
-                  : undefined,
-              }
+              ...elementToCopy.properties,
+              // Generate new elementId for video/audio elements to avoid conflicts
+              elementId: elementToCopy.properties.elementId
+                ? `${elementToCopy.type}-${uuidv4()}`
+                : elementToCopy.properties.elementId,
+              // Reset word objects for text elements - will be recreated
+              wordObjects: elementToCopy.properties.wordObjects
+                ? []
+                : undefined,
+            }
             : undefined,
         };
 
@@ -11170,8 +11340,8 @@ export class Store {
 
       if (
         lineWidths[currentLine] +
-          wordWidth +
-          (lines[currentLine].length > 0 ? spaceWidth : 0) >
+        wordWidth +
+        (lines[currentLine].length > 0 ? spaceWidth : 0) >
         maxWidth
       ) {
         currentLine++;
@@ -11309,10 +11479,10 @@ export class Store {
     const result = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex);
     return result
       ? {
-          r: parseInt(result[1], 16),
-          g: parseInt(result[2], 16),
-          b: parseInt(result[3], 16),
-        }
+        r: parseInt(result[1], 16),
+        g: parseInt(result[2], 16),
+        b: parseInt(result[3], 16),
+      }
       : { r: 255, g: 215, b: 0 }; // Default to gold color
   }
 
@@ -11488,9 +11658,8 @@ export class Store {
       });
 
       // Also set the font string explicitly
-      const fontString = `${textObject.fontStyle || 'normal'} ${
-        textObject.fontWeight || 'normal'
-      } ${textObject.fontSize || 12}px ${textObject.fontFamily || 'Arial'}`;
+      const fontString = `${textObject.fontStyle || 'normal'} ${textObject.fontWeight || 'normal'
+        } ${textObject.fontSize || 12}px ${textObject.fontFamily || 'Arial'}`;
       wordObj.set('font', fontString);
 
       // Update parent properties for background
@@ -11619,9 +11788,8 @@ export class Store {
     });
 
     // Also set the font string explicitly
-    const fontString = `${parentObject.fontStyle || 'normal'} ${
-      parentObject.fontWeight || 'normal'
-    } ${parentObject.fontSize || 12}px ${parentObject.fontFamily || 'Arial'}`;
+    const fontString = `${parentObject.fontStyle || 'normal'} ${parentObject.fontWeight || 'normal'
+      } ${parentObject.fontSize || 12}px ${parentObject.fontFamily || 'Arial'}`;
     textObject.set('font', fontString);
 
     return textObject;
@@ -13685,6 +13853,82 @@ export class Store {
   recalculateMaxRows = action(() => {
     // Use existing optimized cleanup method which also handles maxRows
     this.optimizedCleanupEmptyRows();
+  });
+
+  splitElement = action((element, splitPoint) => {
+    // Basic validation
+    if (!element || splitPoint <= element.timeFrame.start || splitPoint >= element.timeFrame.end) {
+      return;
+    }
+
+    // Minimum duration check (e.g., 100ms)
+    const minDuration = 100;
+    if (splitPoint - element.timeFrame.start < minDuration || element.timeFrame.end - splitPoint < minDuration) {
+      return;
+    }
+
+    const timeDiff = splitPoint - element.timeFrame.start;
+
+    // Clone element
+    const newElementId = getUid();
+    const rightElement = {
+      ...element,
+      id: newElementId,
+      timeFrame: {
+        start: splitPoint,
+        end: element.timeFrame.end
+      },
+      properties: {
+        ...element.properties
+      }
+    };
+
+    // Deep copy properties to ensure independence
+    if (element.properties.elementId) {
+      rightElement.properties.elementId = getUid();
+    }
+
+    // Handle offsets for media types
+    if (element.type === 'video') {
+      const currentOffset = element.properties.videoOffset || 0;
+      rightElement.properties.videoOffset = currentOffset + timeDiff;
+    } else if (element.type === 'audio') {
+      const currentOffset = element.properties.audioOffset || 0;
+      rightElement.properties.audioOffset = currentOffset + timeDiff;
+    }
+
+    // Assign a new fabricObject if applicable based on media type logic
+    // (Actual fabricObject instantiation will happen in refreshElements)
+    rightElement.fabricObject = null;
+
+    // Update original element
+    element.timeFrame.end = splitPoint;
+
+    // Insert the new element into the array after the original element
+    const index = this.editorElements.findIndex(el => el.id === element.id);
+    if (index !== -1) {
+      this.editorElements.splice(index + 1, 0, rightElement);
+    } else {
+      this.editorElements.push(rightElement);
+    }
+
+    // Save state and refresh
+    this.saveToHistory?.();
+
+    // Force refresh to ensure UI updates
+    setTimeout(() => {
+      this.refreshElements?.();
+      // Ensure the new element gets a fabricObject setup correctly
+      if (rightElement.type === 'audio') {
+        this.addExistingAudio(rightElement);
+      } else if (rightElement.type === 'video') {
+        this.addExistingVideo(rightElement);
+      }
+    }, 0);
+
+    if (window.dispatchSaveTimelineState && !this.isUndoRedoOperation) {
+      window.dispatchSaveTimelineState(this);
+    }
   });
 
   // Row reordering methods
