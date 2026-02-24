@@ -11,6 +11,15 @@ import {
   refreshAnimationsUtil,
   updateTimeToUtil,
   refreshElementsUtil,
+  startGhostDragUtil,
+  updateGhostElementWithPushUtil,
+  updateAnimationGhostElementWithPushUtil,
+  finishGhostDragUtil,
+  finishAnimationGhostDragUtil,
+  resetGhostStateUtil,
+  startMultiGhostDragUtil,
+  updateMultiGhostElementsUtil,
+  finishMultiGhostDragUtil,
 } from './store-modules';
 import { handleCatchError } from '../utils/errorHandler';
 
@@ -4248,7 +4257,9 @@ export class Store {
       videoElement.preload = 'auto';
       videoElement.playsInline = true;
       videoElement.muted = true;
-      videoElement.style.display = 'none';
+      videoElement.style.position = 'absolute';
+      videoElement.style.opacity = '0';
+      videoElement.style.pointerEvents = 'none';
       document.body.appendChild(videoElement);
 
       const objectUrl = URL.createObjectURL(file);
@@ -4868,7 +4879,9 @@ export class Store {
       videoElement.playsInline = true;
       videoElement.muted = true;
       videoElement.crossOrigin = 'anonymous';
-      videoElement.style.display = 'none';
+      videoElement.style.position = 'absolute';
+      videoElement.style.opacity = '0';
+      videoElement.style.pointerEvents = 'none';
       videoElement.muted = false;
       videoElement.volume = 1.0;
       videoElement.controls = true;
@@ -14184,6 +14197,42 @@ export class Store {
     this.ghostState.dragOverRowIndex = null;
 
     this.refreshElements?.();
+  });
+
+  startGhostDrag = action((element, initialClickOffset, initialRowIndex, type) => {
+    startGhostDragUtil(this, element, initialClickOffset, initialRowIndex, type);
+  });
+
+  updateGhostElementWithPush = action((newPosition, rowIndex, isCompatible, draggedElement) => {
+    updateGhostElementWithPushUtil(this, newPosition, rowIndex, isCompatible, draggedElement);
+  });
+
+  updateAnimationGhostElementWithPush = action((newPosition, rowIndex, isCompatible, draggedElement) => {
+    updateAnimationGhostElementWithPushUtil(this, newPosition, rowIndex, isCompatible, draggedElement);
+  });
+
+  finishGhostDrag = action((finalPosition, rowIndex) => {
+    finishGhostDragUtil(this, finalPosition, rowIndex);
+  });
+
+  finishAnimationGhostDrag = action((finalPosition, rowIndex) => {
+    finishAnimationGhostDragUtil(this, finalPosition, rowIndex);
+  });
+
+  resetGhostState = action(() => {
+    resetGhostStateUtil(this);
+  });
+
+  startMultiGhostDrag = action((selectedElements, draggedElement, initialClickOffset) => {
+    startMultiGhostDragUtil(this, selectedElements, draggedElement, initialClickOffset);
+  });
+
+  updateMultiGhostElements = action((newPosition) => {
+    updateMultiGhostElementsUtil(this, newPosition);
+  });
+
+  finishMultiGhostDrag = action((finalPosition) => {
+    finishMultiGhostDragUtil(this, finalPosition);
   });
 }
 

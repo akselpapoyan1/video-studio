@@ -1123,12 +1123,8 @@ const TimelineItem = observer(
                 style={{
                   backgroundImage: `url(${item.properties?.minUrl || item.properties?.src || ''
                     })`,
-                  backgroundSize:
-                    (item.properties?.width || 0) <
-                      (item.properties?.height || 0)
-                      ? rowHeight / 1.5
-                      : rowHeight / 1.5,
-                  backgroundPosition: 'start',
+                  backgroundSize: 'auto 100%',
+                  backgroundPosition: 'left center',
                   backgroundRepeat: 'repeat-x',
                   outline:
                     item.subType === 'placeholder'
