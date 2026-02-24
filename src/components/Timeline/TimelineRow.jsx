@@ -1677,8 +1677,8 @@ const TimelineRow = observer(
       return (
         <div
           className={`${styles.rowDragHandle} ${store.ghostState.dragOverRowIndex === rowIndex
-              ? styles.dragOver
-              : ''
+            ? styles.dragOver
+            : ''
             } ${store.ghostState.draggedRowIndex === rowIndex ? styles.dragging : ''
             }`}
           data-row-drag-handle
@@ -1909,41 +1909,10 @@ const TimelineRow = observer(
 
                 for (let i = 0; i < files.length; i++) {
                   const file = files[i];
-
-                  // Use validateFile
-                  const validation = validateFile(file, 'All');
-                  if (!validation.ok) {
-                    toast.error(`Invalid file: ${file.name}. ${validation.reason}`);
-                    continue;
-                  }
-
-                  if (file.type.startsWith('audio/')) {
-                    try {
-                      await store.handleAudioUploadClick(file, dropTime);
-                    } catch (error) {
-                      handleCatchError(error, 'Failed to add audio');
-                    }
-                  } else if (file.type.startsWith('image/')) {
-                    try {
-                      const url = URL.createObjectURL(file);
-                      store.shiftRowsDown(0);
-                      await store.addImageLocal({
-                        url: url,
-                        minUrl: url,
-                        row: 0,
-                        startTime: dropTime,
-                      });
-                    } catch (error) {
-                      handleCatchError(error, 'Failed to upload image');
-                    }
-                  } else if (file.type.startsWith('video/')) {
-                    try {
-                      // Note: passing start time to handleVideoUpload/handleVideoUploadFromUrl
-                      // We will need to update store.js to respect this dropTime for videos later
-                      await store.handleVideoUpload(file, dropTime);
-                    } catch (error) {
-                      handleCatchError(error, 'Failed to upload video');
-                    }
+                  try {
+                    await store.handleMediaImport(file, dropTime, rowIndex);
+                  } catch (error) {
+                    handleCatchError(error, error.message || 'Failed to add media');
                   }
                 }
               }
@@ -1985,10 +1954,10 @@ const TimelineRow = observer(
               dropRef.current = node;
             }}
             className={`${styles.timelineRow} ${(isOver && canDrop) ||
-                (isDraggingFile &&
-                  (!rowType || areTypesCompatible(rowType, overlays[0]?.type)))
-                ? styles.rowHover
-                : ''
+              (isDraggingFile &&
+                (!rowType || areTypesCompatible(rowType, overlays[0]?.type)))
+              ? styles.rowHover
+              : ''
               }`}
             data-testid="timeline-row"
             data-timeline-row={rowId}
@@ -2261,39 +2230,10 @@ const TimelineRow = observer(
 
               for (let i = 0; i < files.length; i++) {
                 const file = files[i];
-
-                // Use validateFile
-                const validation = validateFile(file, 'All');
-                if (!validation.ok) {
-                  toast.error(`Invalid file: ${file.name}. ${validation.reason}`);
-                  continue;
-                }
-
-                if (file.type.startsWith('audio/')) {
-                  try {
-                    await store.handleAudioUploadClick(file, dropTime);
-                  } catch (error) {
-                    handleCatchError(error, 'Failed to add audio');
-                  }
-                } else if (file.type.startsWith('image/')) {
-                  try {
-                    const url = URL.createObjectURL(file);
-                    store.shiftRowsDown(rowIndex + 1);
-                    await store.addImageLocal({
-                      url: url,
-                      minUrl: url,
-                      row: rowIndex + 1,
-                      startTime: dropTime,
-                    });
-                  } catch (error) {
-                    handleCatchError(error, 'Failed to upload image');
-                  }
-                } else if (file.type.startsWith('video/')) {
-                  try {
-                    await store.handleVideoUpload(file, dropTime, rowIndex + 1);
-                  } catch (error) {
-                    handleCatchError(error, 'Failed to add video');
-                  }
+                try {
+                  await store.handleMediaImport(file, dropTime, rowIndex + 1);
+                } catch (error) {
+                  handleCatchError(error, error.message || 'Failed to add media');
                 }
               }
             }

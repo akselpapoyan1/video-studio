@@ -1091,7 +1091,7 @@ const TimelineItem = observer(
                       elementWidth / (item.properties?.thumbnails?.length || 1);
 
                     // Only render thumbnails that would be at least 28px wide
-                    if (thumbnailWidth < 0.5) return null;
+                    // if (thumbnailWidth < 0.5) return null;
 
                     return (
                       <img

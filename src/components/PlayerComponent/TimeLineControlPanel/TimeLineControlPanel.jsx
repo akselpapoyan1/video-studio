@@ -139,44 +139,12 @@ const TimeLineControlPanel = ({
 
     try {
       for (const file of files) {
-        // Validate file type
-        const validation = validateFile(file, 'All');
-        if (!validation.ok) {
-          toast.error(`Invalid file: ${file.name}. ${validation.reason}`);
-          continue;
-        }
-
-        const fileType = file.type;
-
-        if (fileType.startsWith('image/')) {
-          try {
-            // Need to upload the image first if there's an API, 
-            // but for now, we'll just create a local URL
-            const url = URL.createObjectURL(file);
-            await store.addImageLocal({
-              url: url,
-              minUrl: url,
-              row: 0,
-              startTime: store.currentTimeInMs,
-            });
-          } catch (error) {
-            console.error('Failed to add image', error);
-            toast.error(`Failed to add image: ${file.name}`);
-          }
-        } else if (fileType.startsWith('video/')) {
-          try {
-            await store.handleVideoUpload(file);
-          } catch (error) {
-            console.error('Failed to add video', error);
-            toast.error(`Failed to add video: ${file.name}`);
-          }
-        } else if (fileType.startsWith('audio/')) {
-          try {
-            await store.handleAudioUploadClick(file);
-          } catch (error) {
-            console.error('Failed to add audio', error);
-            toast.error(`Failed to add audio: ${file.name}`);
-          }
+        try {
+          await store.handleMediaImport(file, store.currentTimeInMs);
+        } catch (error) {
+          // Errors should be handled by toaster inside import or thrown explicitly
+          console.error('Failed to import media', error);
+          toast.error(error.message || `Failed to add file: ${file.name}`);
         }
       }
     } finally {
